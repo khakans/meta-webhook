@@ -69,7 +69,7 @@
                   "options": { "raw": { "language": "json" } }
                 },
                 "url": "{{baseUrl}}/v1/admin/endpoints",
-                "description": "Supported providers: `whatsapp` and `instagram`. Saves `endpointId` and `publicKey`."
+                "description": "Supported providers: `whatsapp`, `instagram`, and `facebook`. Saves `endpointId` and `publicKey`."
               }
             },
             {
@@ -141,7 +141,7 @@
                   "options": { "raw": { "language": "json" } }
                 },
                 "url": "{{baseUrl}}/v1/admin/destinations",
-                "description": "Supported types: `whatsapp` and `instagram`. Saves `destinationId`."
+                "description": "Supported types: `whatsapp`, `instagram`, and `facebook`. Saves `destinationId`."
               }
             },
             {
@@ -304,6 +304,38 @@
             },
             "url": "{{baseUrl}}/hooks/meta/instagram/{{publicKey}}",
             "description": "Create an Instagram endpoint first. The script signs the raw body using `metaAppSecret`."
+          }
+        },
+        {
+          "name": "Receive Facebook Messenger Webhook",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "packages": {},
+                "exec": [
+                  "const CryptoJS = pm.require('npm:crypto-js@4.2.0');",
+                  "const body = pm.variables.replaceIn(pm.request.body.raw);",
+                  "const secret = pm.environment.get('metaAppSecret');",
+                  "pm.variables.set('metaSignature', `sha256=${CryptoJS.HmacSHA256(body, secret).toString(CryptoJS.enc.Hex)}`);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" },
+              { "key": "X-Hub-Signature-256", "value": "{{metaSignature}}" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"object\": \"page\",\n  \"entry\": [\n    {\n      \"id\": \"{{externalId}}\",\n      \"time\": 1700000000,\n      \"messaging\": [\n        {\n          \"sender\": { \"id\": \"messenger-psid\" },\n          \"recipient\": { \"id\": \"{{externalId}}\" },\n          \"timestamp\": 1700000000,\n          \"message\": {\n            \"mid\": \"messenger-message-id\",\n            \"text\": \"Hello from Postman\"\n          }\n        }\n      ]\n    }\n  ]\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": "{{baseUrl}}/hooks/meta/facebook/{{publicKey}}",
+            "description": "Create a Facebook Messenger endpoint first. The script signs the raw body using `metaAppSecret`."
           }
         }
       ]

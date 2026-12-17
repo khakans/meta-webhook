@@ -1,6 +1,6 @@
 # Meta Webhook Gateway
 
-Durable Meta webhook ingress and broadcaster for WhatsApp and Instagram. The API verifies Meta signatures and commits events plus delivery jobs to PostgreSQL before returning `200`. A separate worker forwards events with bounded retries and dead-letter status.
+Durable Meta webhook ingress and broadcaster for WhatsApp, Instagram, and Facebook Messenger. The API verifies Meta signatures and commits events plus delivery jobs to PostgreSQL before returning `200`. A separate worker forwards events with bounded retries and dead-letter status.
 
 ## Runtime flow
 
@@ -16,7 +16,7 @@ Worker -> claim deliveries with FOR UPDATE SKIP LOCKED
        -> delivered / retry / dead
 ```
 
-Every accepted WhatsApp or Instagram event is broadcast to all active destinations with the same `type`. Each Meta entry/change is scoped before delivery so downstream receivers get the smallest relevant payload.
+Every accepted WhatsApp, Instagram, or Facebook Messenger event is broadcast to all active destinations with the same `type`. Each Meta entry/change is scoped before delivery so downstream receivers get the smallest relevant payload.
 
 ## Local setup
 
@@ -76,14 +76,15 @@ Content-Type: application/json
 }
 ```
 
-For Instagram, use `"provider":"instagram"`. The response contains `callbackPath`, for example:
+For Instagram use `"provider":"instagram"`; for Facebook Messenger use `"provider":"facebook"`. The response contains `callbackPath`, for example:
 
 ```text
 /hooks/meta/whatsapp/88c03d5e-...
 /hooks/meta/instagram/a99d82aa-...
+/hooks/meta/facebook/a77d82aa-...
 ```
 
-Create a destination for either WhatsApp or Instagram:
+Create a destination for WhatsApp, Instagram, or Facebook Messenger:
 
 ```http
 POST /v1/admin/destinations
@@ -96,7 +97,7 @@ POST /v1/admin/destinations
 }
 ```
 
-Supported destination types are `whatsapp` and `instagram`. Add more destinations by repeating the request; each webhook is sent to every active destination whose type matches its provider.
+Supported destination types are `whatsapp`, `instagram`, and `facebook`. Add more destinations by repeating the request; each webhook is sent to every active destination whose type matches its provider.
 
 ## Instagram cutover
 
@@ -105,6 +106,16 @@ Supported destination types are `whatsapp` and `instagram`. Add more destination
 3. Send a real Instagram event. `GET /v1/admin/events` should contain it, then `GET /v1/admin/deliveries` should show a delivery that reaches `DELIVERED`. If events stay empty, inspect the callback URL and gateway HTTP response: unknown or inactive endpoint returns 404, and a bad signature or unexpected `object` returns 401. A successful Meta verification GET only confirms the verify token; it does not test `appSecret`. If events appear but deliveries stay empty, check that the Instagram destination is active. If deliveries return 403, confirm that the running worker sends `X-Hub-Signature-256` and was restarted after the latest build.
 
 The Instagram endpoint accepts one `object: "instagram"` notification or an array of them, as shown in [Meta's Instagram webhook examples](https://developers.facebook.com/documentation/instagram-platform/webhooks/examples). It splits arrays into individual signed deliveries for the application. This endpoint rejects `object: "page"`.
+
+## Facebook Messenger
+
+Create an endpoint with `"provider":"facebook"` and a destination with `"type":"facebook"`. Configure the Meta callback URL to:
+
+```text
+/hooks/meta/facebook/<publicKey>
+```
+
+The Messenger endpoint accepts `object: "page"` payloads and scopes each `entry` before delivery. The forwarded payload retains the original `messaging` or `standby` events for that Page entry. Configure the Page subscription fields and verify the callback using the endpoint's `verifyToken`.
 
 ## Delivery contract
 

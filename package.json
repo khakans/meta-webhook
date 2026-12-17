@@ -1,7 +1,7 @@
 {
   "name": "webhook-gateway",
   "version": "0.0.1",
-  "description": "Durable webhook gateway for WhatsApp and Instagram",
+  "description": "Durable webhook gateway for WhatsApp, Instagram, and Facebook Messenger",
   "author": "",
   "private": true,
   "license": "UNLICENSED",
