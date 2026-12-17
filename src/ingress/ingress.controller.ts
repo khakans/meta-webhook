@@ -16,10 +16,16 @@ import { IngressService } from './ingress.service.js';
 
 function parseProvider(value: string) {
   const normalized = value.trim().toLowerCase();
-  if (normalized === 'whatsapp' || normalized === 'instagram') {
+  if (
+    normalized === 'whatsapp' ||
+    normalized === 'instagram' ||
+    normalized === 'facebook'
+  ) {
     return normalized;
   }
-  throw new BadRequestException('Provider must be whatsapp or instagram');
+  throw new BadRequestException(
+    'Provider must be whatsapp, instagram, or facebook',
+  );
 }
 
 @Controller('hooks/meta/:provider/:publicKey')

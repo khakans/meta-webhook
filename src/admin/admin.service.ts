@@ -25,8 +25,14 @@ function optionalBoolean(value: unknown, field = 'isActive') {
 
 function providerValue(value: unknown, field = 'provider') {
   const normalized = requiredString(value, field).toLowerCase();
-  if (normalized !== 'whatsapp' && normalized !== 'instagram') {
-    throw new BadRequestException(`${field} must be whatsapp or instagram`);
+  if (
+    normalized !== 'whatsapp' &&
+    normalized !== 'instagram' &&
+    normalized !== 'facebook'
+  ) {
+    throw new BadRequestException(
+      `${field} must be whatsapp, instagram, or facebook`,
+    );
   }
   return normalized;
 }

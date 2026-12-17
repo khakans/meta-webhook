@@ -90,13 +90,44 @@ function instagramScopes(payload: JsonObject): ScopedEvent[] {
   });
 }
 
+export function facebookScopes(payload: JsonObject): ScopedEvent[] {
+  const object = payload.object;
+  return arrayValue(payload.entry).map((rawEntry) => {
+    const entry = objectValue(rawEntry);
+    const messaging = arrayValue(entry.messaging).map(objectValue);
+    const standby = arrayValue(entry.standby).map(objectValue);
+    const scopedPayload = { object, entry: [entry] };
+    const eventTypes = unique([
+      messaging.length ? 'messaging' : null,
+      standby.length ? 'standby' : null,
+      ...messaging.map((item) => {
+        if (objectValue(item.message).mid) return 'messaging:message';
+        if (objectValue(item.postback).payload) return 'messaging:postback';
+        if (item.delivery) return 'messaging:delivery';
+        if (item.read) return 'messaging:read';
+        if (item.account_linking) return 'messaging:account_linking';
+        if (item.reaction) return 'messaging:reaction';
+        return 'messaging';
+      }),
+      ...standby.map(() => 'standby'),
+    ]);
+    return {
+      payload: scopedPayload,
+      rawBody: JSON.stringify(scopedPayload),
+      eventTypes,
+    };
+  });
+}
+
 function fallbackScope(payload: JsonObject): ScopedEvent {
   const rawBody = JSON.stringify(payload);
   return { payload, rawBody, eventTypes: [] };
 }
 
 function providerObject(provider: string) {
-  return provider === 'whatsapp' ? 'whatsapp_business_account' : 'instagram';
+  if (provider === 'whatsapp') return 'whatsapp_business_account';
+  if (provider === 'instagram') return 'instagram';
+  return 'page';
 }
 
 @Injectable()
@@ -140,7 +171,10 @@ export class IngressService {
     const endpoint = await this.getEndpoint(provider, publicKey);
     this.verifyMetaSignature(endpoint, rawBody, signature);
     const envelopes =
-      provider === 'instagram' && Array.isArray(payload) ? payload : [payload];
+      (provider === 'instagram' || provider === 'facebook') &&
+      Array.isArray(payload)
+        ? payload
+        : [payload];
     if (
       !envelopes.length ||
       envelopes.some(
@@ -157,7 +191,9 @@ export class IngressService {
       const extracted =
         provider === 'whatsapp'
           ? whatsappScopes(envelope)
-          : instagramScopes(envelope);
+          : provider === 'instagram'
+            ? instagramScopes(envelope)
+            : facebookScopes(envelope);
       return extracted.length ? extracted : [fallbackScope(envelope)];
     });
     let accepted = 0;
